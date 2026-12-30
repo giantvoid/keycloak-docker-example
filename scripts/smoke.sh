@@ -49,6 +49,13 @@ shop_html="$(curl -fsS "${DOCS_URL}/shop.html")"
 echo "$shop_html" | grep -q "shop-service"
 echo "$shop_html" | grep -q "Login with PKCE"
 echo "$shop_html" | grep -q "grant_type=client_credentials"
+echo "$shop_html" | grep -q "Example configurations"
+curl -fsS "${DOCS_URL}/examples/shop/spring-boot/application.yaml" | grep -q "shop-service-dev-secret"
+curl -fsS "${DOCS_URL}/examples/shop/quarkus/application.properties" | grep -q "auth-server-url"
+curl -fsS "${DOCS_URL}/examples/shop/node/server.js" | grep -q "shop-api"
+curl -fsS "${DOCS_URL}/examples/shop/shop.http" | grep -q "grant_type=client_credentials"
+curl -fsS "${DOCS_URL}/examples/shop/shop.postman_collection.json" | grep -q "collection/v2.1.0"
+curl -fsS "${DOCS_URL}/examples/shop/bruno/client-credentials.bru" | grep -q "client_credentials"
 curl -fsS "${DOCS_URL}/callback.html" | grep -q "access-decoded"
 curl -fsS "${DOCS_URL}/style.css" >/dev/null
 curl -fsS "${DOCS_URL}/app.js" >/dev/null

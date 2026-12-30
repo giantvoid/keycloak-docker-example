@@ -158,6 +158,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   gap: 0.75rem;
 }
 
+table a.button { white-space: nowrap; }
+
 .token-box {
   background: var(--paper);
   border: 1px solid var(--line);

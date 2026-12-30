@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from .examples import write_examples
 from .urls import realm_endpoints
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -19,11 +20,15 @@ def write_docs(config: dict[str, Any], out_dir: Path) -> None:
     for name in ("style.css", "app.js"):
         shutil.copyfile(STATIC_DIR / name, docs_dir / name)
 
+    examples = write_examples(config, out_dir)
     settings = config["settings"]
     (docs_dir / "index.html").write_text(_index_page(config), encoding="utf-8")
     (docs_dir / "callback.html").write_text(_callback_page(settings), encoding="utf-8")
     for realm in config["realms"]:
-        (docs_dir / f"{realm['name']}.html").write_text(_realm_page(config, realm), encoding="utf-8")
+        (docs_dir / f"{realm['name']}.html").write_text(
+            _realm_page(config, realm, examples.get(realm["name"], [])),
+            encoding="utf-8",
+        )
     (docs_dir / "stack.json").write_text(
         json.dumps(_stack_summary(config), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
@@ -127,6 +132,7 @@ def _index_page(config: dict[str, Any]) -> str:
     <h2>Realms</h2>
     <nav class="realms">{realm_links}</nav>
     <div class="grid">{cards}</div>
+    <p>Each realm page includes generated Spring Boot, Quarkus, Node.js, REST Client, Postman, and Bruno examples with the values from <code>init.yaml</code>.</p>
     <h2>HTTP and HTTPS</h2>
     <p>The containers speak HTTP. For local work, <code>http://localhost:8080</code> is enough.
     On a test server, set <code>public_url</code> and <code>docs_url</code> in <code>init.yaml</code> to the addresses people actually open.
@@ -151,7 +157,7 @@ def _realm_card(settings: dict[str, Any], realm: dict[str, Any]) -> str:
     """
 
 
-def _realm_page(config: dict[str, Any], realm: dict[str, Any]) -> str:
+def _realm_page(config: dict[str, Any], realm: dict[str, Any], examples: list[dict[str, Any]]) -> str:
     settings = config["settings"]
     endpoints = realm_endpoints(settings["public_url"], realm["name"])
     endpoint_rows = "\n".join(
@@ -183,6 +189,8 @@ def _realm_page(config: dict[str, Any], realm: dict[str, Any]) -> str:
     {_curl_sections(realm, endpoints)}
     <h2>Authorization code + PKCE</h2>
     {_pkce_help(settings, realm, endpoints)}
+    <h2>Example configurations</h2>
+    {_examples_section(realm, examples)}
     """
     return _layout(realm["display_name"], body, settings, realm["name"])
 
@@ -420,6 +428,36 @@ def _pkce_help(settings: dict[str, Any], realm: dict[str, Any], endpoints: dict[
     Client: <code>{html.escape(client["client_id"])}</code></p>
     <p>The login button on this page performs exactly that flow.</p>
     """
+
+
+def _examples_section(realm: dict[str, Any], examples: list[dict[str, Any]]) -> str:
+    if not examples:
+        return "<p class=\"muted\">No example configurations were generated for this realm.</p>"
+    rows = []
+    previews = []
+    for index, item in enumerate(examples):
+        href = html.escape(item["href"])
+        rows.append(
+            "<tr>"
+            f"<td>{html.escape(item['group'])}</td>"
+            f"<td><a href=\"{href}\">{html.escape(item['title'])}</a></td>"
+            f"<td>{html.escape(item['description'])}</td>"
+            f"<td><a class=\"button secondary\" href=\"{href}\" download>Download</a></td>"
+            "</tr>"
+        )
+        if item.get("content"):
+            block_id = f"{realm['name']}-example-{index}"
+            previews.append(f"<h3>{html.escape(item['group'])}: {html.escape(item['title'])}</h3>")
+            previews.append(_code_block(block_id, item["content"]))
+    return (
+        "<p>These files are generated from <code>init.yaml</code> with the current issuer, "
+        "client IDs, secrets, and a sample user. The same files are written to "
+        f"<code>generated/examples/{html.escape(realm['name'])}/</code>.</p>"
+        "<table><tr><th>Tool</th><th>File</th><th>What it is for</th><th></th></tr>"
+        + "\n".join(rows)
+        + "</table>"
+        + "\n".join(previews)
+    )
 
 
 def _callback_page(settings: dict[str, Any]) -> str:
