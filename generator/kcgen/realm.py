@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .builtin_scopes import builtin_client_scopes
 from .merge import deep_merge
 
 BUILTIN_DEFAULT_SCOPES = ["profile", "email", "roles", "web-origins"]
@@ -35,7 +36,7 @@ def build_realm_representation(realm: dict[str, Any]) -> dict[str, Any]:
         },
         "groups": [_group(group) for group in realm["groups"]],
         "clients": [_client(client) for client in realm["clients"]],
-        "clientScopes": [_client_scope(scope) for scope in realm["client_scopes"]],
+        "clientScopes": builtin_client_scopes() + [_client_scope(scope) for scope in realm["client_scopes"]],
         "users": _users(realm),
     }
     if realm.get("overlay"):

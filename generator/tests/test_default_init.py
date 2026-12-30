@@ -24,6 +24,7 @@ def test_default_init_generates_import_files(tmp_path: Path):
     assert '"realm": "shop"' in shop
     assert "shop-service-dev-secret" in shop
     assert (tmp_path / "docs" / "index.html").is_file()
+    assert (tmp_path / "docs" / "callback.html").is_file()
     assert (tmp_path / "stack.env").is_file()
 
 
@@ -40,3 +41,5 @@ def test_shop_realm_contains_pkce_and_service_account():
     assert users["alice"]["credentials"][0]["value"] == "alice-dev-password"
     internal = build_realm_representation(config["realms"][1])
     assert internal["attributes"]["frontendUrl"] == ""
+    scope_names = {scope["name"] for scope in representation["clientScopes"]}
+    assert {"profile", "email", "roles", "shop-api-audience"} <= scope_names

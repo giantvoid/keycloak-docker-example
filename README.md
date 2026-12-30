@@ -12,7 +12,7 @@ Requirements: Docker with Compose v2.
 ./kc.sh up
 ```
 
-Then open the docs site (default: http://localhost:8000).
+Then open the docs site (default: http://localhost:8000). Each realm page lists endpoints, clients, users, copyable curl examples, and a PKCE login test.
 
 `docker compose up -d` also works with the committed defaults. After you change ports, URLs, or credentials in `init.yaml`, use `./kc.sh up` or `./kc.sh reload` so `.env` stays in sync.
 
