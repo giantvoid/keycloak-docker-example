@@ -1,0 +1,288 @@
+# =============================================================================
+# Keycloak development stack — init.yaml
+# =============================================================================
+# This is the only file you normally edit. The generator turns it into:
+#   - Keycloak realm import JSON
+#   - the documentation website
+#   - example client configuration (later milestones)
+#
+# Workflow:
+#   1. Edit this file
+#   2. ./kc.sh reload     # or: docker compose down -v && docker compose up -d
+#   3. Open the docs URL in a browser
+#
+# All passwords and client secrets below are LOCAL DEVELOPMENT values.
+# They are not production secrets. Do not reuse them on a public system.
+#
+# Placeholders expanded by the generator:
+#   {public_url}     Keycloak base URL, e.g. http://localhost:8080
+#   {docs_url}       Docs site base URL, e.g. http://localhost:8000
+#   {public_origin}  scheme + host + port of public_url
+#   {docs_origin}    scheme + host + port of docs_url
+# =============================================================================
+
+settings:
+  # Public base URL of Keycloak as browsers and apps will see it.
+  # This becomes the token issuer. Change it when you run the stack on a
+  # test server, for example https://auth.test.example.
+  public_url: http://localhost:8080
+
+  # Public base URL of the documentation website.
+  docs_url: http://localhost:8000
+
+  # start-dev serves HTTP. Keep this true unless a reverse proxy terminates TLS
+  # in front of the container. See the HTTP vs HTTPS note in the README.
+  http_enabled: true
+
+  ports:
+    keycloak: 8080
+    docs: 8000
+
+  # Bootstrap admin for the Keycloak master realm. Development only.
+  admin:
+    username: admin
+    password: admin-dev-only
+
+  postgres:
+    database: keycloak
+    username: keycloak
+    password: keycloak-dev-only
+
+# -----------------------------------------------------------------------------
+# Realms
+# -----------------------------------------------------------------------------
+# At least one realm is required. The default file ships two:
+#   shop      Demo shop with a browser app, an API, and a service client
+#   internal  Smaller second realm so multi-realm setups can be tested
+# -----------------------------------------------------------------------------
+
+realms:
+  - name: shop
+    display_name: Shop Demo
+    enabled: true
+    login_with_email: true
+
+    tokens:
+      access_token_lifespan: 300      # seconds
+      sso_session_idle: 1800
+      sso_session_max: 36000
+      offline_session_idle: 2592000
+
+    roles:
+      realm:
+        - name: admin
+          description: Full shop administration
+        - name: user
+          description: Signed-in customer
+        - name: viewer
+          description: Read-only access
+        - name: tester
+          description: QA / test manager account
+      clients:
+        shop-api:
+          - name: orders:read
+            description: Read orders
+          - name: orders:write
+            description: Create or change orders
+          - name: catalog:read
+            description: Read the product catalog
+
+    groups:
+      - name: customers
+        realm_roles: [user]
+      - name: staff
+        realm_roles: [user]
+        client_roles:
+          shop-api: [orders:read, orders:write, catalog:read]
+      - name: qa
+        realm_roles: [tester, viewer]
+        client_roles:
+          shop-api: [orders:read, catalog:read]
+
+    clients:
+      # Browser frontend. Public client, authorization code + PKCE.
+      - client_id: shop-web
+        name: Shop Web Frontend
+        description: Public SPA / browser client for the shop UI
+        type: public
+        pkce: true
+        standard_flow: true
+        redirect_uris:
+          - "{docs_url}/callback.html"
+          - "http://localhost:3000/*"
+        web_origins:
+          - "{docs_origin}"
+          - "http://localhost:3000"
+        post_logout_redirect_uris:
+          - "{docs_url}/*"
+          - "http://localhost:3000/*"
+
+      # Resource server / API. No interactive login. Apps validate JWTs
+      # whose audience is this client. Keycloak no longer has a separate
+      # bearer-only client type; this stack maps bearer-only to a
+      # confidential client with all grants disabled.
+      - client_id: shop-api
+        name: Shop Backend API
+        description: Resource server that accepts access tokens
+        type: bearer-only
+        secret: shop-api-dev-secret
+
+      # Service-to-service client. Client Credentials grant.
+      - client_id: shop-service
+        name: Shop Service Client
+        description: Confidential client for backend jobs and service calls
+        type: service-account
+        secret: shop-service-dev-secret
+        service_account_roles:
+          realm: [user]
+          clients:
+            shop-api: [orders:read, catalog:read]
+
+      # Confidential client with Direct Access Grants, used only for
+      # automated tests (password grant). Do not use this grant in real apps.
+      - client_id: shop-cli
+        name: Shop Test CLI
+        description: Password-grant client for local tests
+        type: confidential
+        secret: shop-cli-dev-secret
+        standard_flow: false
+        direct_access_grants: true
+
+    users:
+      - username: alice
+        password: alice-dev-password
+        email: alice@shop.example
+        first_name: Alice
+        last_name: Admin
+        realm_roles: [admin, user]
+        groups: [staff]
+        attributes:
+          department: sales
+      - username: bob
+        password: bob-dev-password
+        email: bob@shop.example
+        first_name: Bob
+        last_name: Buyer
+        realm_roles: [user]
+        client_roles:
+          shop-api: [orders:read, catalog:read]
+        groups: [customers]
+      - username: vera
+        password: vera-dev-password
+        email: vera@shop.example
+        first_name: Vera
+        last_name: Viewer
+        realm_roles: [viewer]
+        client_roles:
+          shop-api: [catalog:read]
+      - username: tess
+        password: tess-dev-password
+        email: tess@shop.example
+        first_name: Tess
+        last_name: Tester
+        realm_roles: [tester, viewer]
+        groups: [qa]
+        attributes:
+          department: qa
+
+    client_scopes:
+      - name: shop-api-audience
+        description: Adds shop-api to the access-token audience
+        default_for: [shop-web, shop-service, shop-cli]
+        mappers:
+          - name: shop-api-audience
+            type: audience
+            client_id: shop-api
+      - name: shop-profile
+        description: Extra shop claims for development tokens
+        default_for: [shop-web, shop-cli]
+        mappers:
+          - name: department
+            type: user-attribute
+            attribute: department
+            claim: department
+
+  - name: internal
+    display_name: Internal Tools
+    enabled: true
+
+    roles:
+      realm:
+        - name: employee
+        - name: manager
+      clients:
+        hr-api:
+          - employees:read
+          - employees:write
+
+    groups:
+      - name: people
+        realm_roles: [employee]
+
+    clients:
+      - client_id: portal-web
+        name: Internal Portal
+        type: public
+        pkce: true
+        redirect_uris:
+          - "{docs_url}/callback.html"
+        web_origins:
+          - "{docs_origin}"
+        post_logout_redirect_uris:
+          - "{docs_url}/*"
+
+      - client_id: hr-api
+        name: HR API
+        type: bearer-only
+        secret: hr-api-dev-secret
+
+      - client_id: payroll-service
+        name: Payroll Service
+        type: service-account
+        secret: payroll-service-dev-secret
+        service_account_roles:
+          clients:
+            hr-api: [employees:read]
+
+      - client_id: internal-cli
+        name: Internal Test CLI
+        type: confidential
+        secret: internal-cli-dev-secret
+        standard_flow: false
+        direct_access_grants: true
+
+    users:
+      - username: emma
+        password: emma-dev-password
+        email: emma@internal.example
+        first_name: Emma
+        last_name: Manager
+        realm_roles: [manager, employee]
+        client_roles:
+          hr-api: [employees:read, employees:write]
+        groups: [people]
+      - username: ian
+        password: ian-dev-password
+        email: ian@internal.example
+        first_name: Ian
+        last_name: Employee
+        realm_roles: [employee]
+        client_roles:
+          hr-api: [employees:read]
+        groups: [people]
+
+    client_scopes:
+      - name: hr-api-audience
+        default_for: [portal-web, payroll-service, internal-cli]
+        mappers:
+          - name: hr-api-audience
+            type: audience
+            client_id: hr-api
+
+    # Escape hatch: deep-merged into the generated Keycloak realm JSON.
+    # Use this for fields the slim format does not cover. Lists replace
+    # the generated list; mappings are merged recursively.
+    # `raw:` is accepted as an alias of `keycloak:`.
+    keycloak:
+      attributes:
+        frontendUrl: ""

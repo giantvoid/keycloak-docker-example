@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  generator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install generator dependencies
+        run: pip install -r generator/requirements-dev.txt
+      - name: Run generator tests
+        env:
+          PYTHONPATH: generator
+        run: pytest generator/tests
+      - name: Validate default init.yaml
+        env:
+          PYTHONPATH: generator
+        run: python -m kcgen --init init.yaml --out /tmp/kc-generated --validate-only
+      - name: Generate default stack files
+        env:
+          PYTHONPATH: generator
+        run: python -m kcgen --init init.yaml --out /tmp/kc-generated
+
+  smoke:
+    runs-on: ubuntu-latest
+    needs: generator
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start stack
+        run: docker compose up -d --build --wait --wait-timeout 240
+      - name: Smoke test
+        run: bash scripts/smoke.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
