@@ -28,7 +28,7 @@ html, body {
 a { color: var(--accent); }
 
 .wrap {
-  max-width: 68rem;
+  max-width: 78rem;
   margin: 0 auto;
   padding: 1.25rem 1rem 3rem;
 }
@@ -129,8 +129,8 @@ pre:empty::before {
   align-items: flex-start;
 }
 
-.copy-line { justify-content: space-between; }
-.copy-line code { flex: 1; overflow-wrap: anywhere; }
+.copy-line { justify-content: space-between; flex-wrap: wrap; }
+.copy-line code { flex: 1 1 8rem; min-width: 8rem; overflow-wrap: break-word; }
 
 button, .button {
   appearance: none;
