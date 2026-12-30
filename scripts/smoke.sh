@@ -45,7 +45,14 @@ echo "$pw_json" | grep -q '"access_token"'
 echo "Docs page"
 docs_html="$(curl -fsS "${DOCS_URL}/")"
 echo "$docs_html" | grep -q "Keycloak development stack"
-curl -fsS "${DOCS_URL}/shop.html" | grep -q "shop-service"
+shop_html="$(curl -fsS "${DOCS_URL}/shop.html")"
+echo "$shop_html" | grep -q "shop-service"
+echo "$shop_html" | grep -q "Login with PKCE"
+echo "$shop_html" | grep -q "grant_type=client_credentials"
+curl -fsS "${DOCS_URL}/callback.html" | grep -q "access-decoded"
+curl -fsS "${DOCS_URL}/style.css" >/dev/null
+curl -fsS "${DOCS_URL}/app.js" >/dev/null
+curl -fsS "${DOCS_URL}/keycloak-health/health/ready" | grep -q '"status"'
 
 echo "Second realm discovery"
 curl -fsS "${PUBLIC_URL}/realms/internal/.well-known/openid-configuration" >/dev/null
