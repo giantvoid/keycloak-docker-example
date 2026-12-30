@@ -4,7 +4,7 @@
 # This is the only file you normally edit. The generator turns it into:
 #   - Keycloak realm import JSON
 #   - the documentation website
-#   - example client configuration (later milestones)
+#   - example client configurations (Spring Boot, Quarkus, Node.js, .http, Postman, Bruno)
 #
 # Workflow:
 #   1. Edit this file
@@ -110,6 +110,7 @@ realms:
         redirect_uris:
           - "{docs_url}/callback.html"
           - "http://localhost:3000/*"
+          - "http://localhost:8081/login/oauth2/code/shop-web"
         web_origins:
           - "{docs_origin}"
           - "http://localhost:3000"
@@ -226,6 +227,7 @@ realms:
         pkce: true
         redirect_uris:
           - "{docs_url}/callback.html"
+          - "http://localhost:8091/login/oauth2/code/portal-web"
         web_origins:
           - "{docs_origin}"
         post_logout_redirect_uris:
