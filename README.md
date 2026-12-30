@@ -24,6 +24,44 @@ On Windows:
 .\kc.ps1 up
 ```
 
+## How it looks
+
+These screenshots are from a local run of the default stack.
+
+Edit the commented `init.yaml`. It is the only file you normally change.
+
+![Commented init.yaml open in an editor, showing public URL, docs URL, ports, and admin credentials](docs/screenshots/init-yaml.png)
+
+Start the stack with `./kc.sh up`. When the containers are healthy, the command prints the docs and Keycloak URLs.
+
+![Terminal output of ./kc.sh up ending with healthy containers and the docs, Keycloak, and discovery URLs](docs/screenshots/kc-up.png)
+
+Open the docs site. The status badge turns to **Keycloak is ready**.
+
+![Docs home page with the Keycloak is ready badge, local URLs, and the shop and internal realm cards](docs/screenshots/docs-home.png)
+
+Each realm page lists endpoints, clients, and users, including the development secrets and passwords.
+
+![Shop realm page with the PKCE login button and the endpoint list](docs/screenshots/shop-endpoints.png)
+
+![Shop clients and users, including client secrets and the alice development password](docs/screenshots/shop-clients-users.png)
+
+A client-credentials call returns an access token. The token below is shortened.
+
+![Terminal curl request for a shop-service client-credentials token and a shortened JSON token response](docs/screenshots/curl-client-credentials.png)
+
+**Login with PKCE** opens Keycloak. After login as `alice`, the callback page shows the decoded token.
+
+![Login callback page reporting success and showing the decoded access token with admin and user roles](docs/screenshots/pkce-callback.png)
+
+![Decoded access-token claims for alice, including preferred_username, email, and shop-api client roles](docs/screenshots/pkce-token-claims.png)
+
+The same realm page offers generated example configs for download and shows a preview.
+
+![Example configuration download table for Spring Boot, Quarkus, Node.js, REST Client, Postman, and Bruno](docs/screenshots/example-downloads.png)
+
+![Generated Spring Boot application.yaml preview with the shop issuer and the shop-service development secret](docs/screenshots/spring-boot-preview.png)
+
 ## Commands
 
 | Command | What it does |
@@ -48,6 +86,8 @@ docker compose logs -f
 
 Reset discards realm data. There is no live diff against Keycloak: the next start imports `init.yaml` again.
 
+![Terminal output of ./kc.sh up ending with healthy containers and the docs, Keycloak, and discovery URLs](docs/screenshots/kc-up.png)
+
 ## Configuration
 
 Edit **`init.yaml`**. It is a slim, commented format (not Keycloak JSON). It defines:
@@ -63,10 +103,24 @@ Edit **`init.yaml`**. It is a slim, commented format (not Keycloak JSON). It def
 
 The generator validates the file and reports `init.yaml:<line>: <field>: <message>`.
 
+![Commented init.yaml open in an editor, showing public URL, docs URL, ports, and admin credentials](docs/screenshots/init-yaml.png)
+
 Default demo data:
 
 - realm `shop`: public PKCE client `shop-web`, API `shop-api`, client-credentials client `shop-service`, password-grant test client `shop-cli`, users `alice` / `bob` / `vera` / `tess`
 - realm `internal`: second realm for multi-realm tests
+
+Open http://localhost:8000 after `./kc.sh up`. The home page shows whether Keycloak is ready. Each realm page lists endpoints, clients, users, a PKCE login test, and a client-credentials curl example.
+
+![Docs home page with the Keycloak is ready badge, local URLs, and the shop and internal realm cards](docs/screenshots/docs-home.png)
+
+![Shop realm page with the PKCE login button and the endpoint list](docs/screenshots/shop-endpoints.png)
+
+![Shop clients and users, including client secrets and the alice development password](docs/screenshots/shop-clients-users.png)
+
+![Terminal curl request for a shop-service client-credentials token and a shortened JSON token response](docs/screenshots/curl-client-credentials.png)
+
+![Login callback page reporting success and showing the decoded access token with admin and user roles](docs/screenshots/pkce-callback.png)
 
 ## Example configurations
 
@@ -85,6 +139,10 @@ Each realm gets:
 The Spring Boot login example uses the public client. Its redirect URI is already listed in the default `init.yaml` (`http://localhost:8081/...` for `shop`, `http://localhost:8091/...` for `internal`). If you rename a client, update that redirect URI and reload.
 
 Example app ports stay clear of Keycloak and the docs site: Spring Boot `8081`, Quarkus `8082`, Node.js `3000` for the first realm. Each further realm shifts those ports.
+
+![Example configuration download table for Spring Boot, Quarkus, Node.js, REST Client, Postman, and Bruno](docs/screenshots/example-downloads.png)
+
+![Generated Spring Boot application.yaml preview with the shop issuer and the shop-service development secret](docs/screenshots/spring-boot-preview.png)
 
 ## HTTP vs HTTPS
 
