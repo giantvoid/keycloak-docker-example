@@ -1,0 +1,93 @@
+# Local Keycloak development and test stack.
+# Start with:  ./kc.sh up
+# Or:          docker compose up -d
+#
+# `docker compose up -d` uses the committed .env defaults, which match init.yaml.
+# After changing ports, URLs, or credentials in init.yaml, run ./kc.sh up
+# so .env is rewritten before Compose interpolates host ports.
+
+name: keycloak-dev-stack
+
+services:
+  postgres:
+    image: postgres:17.12
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-keycloak}
+      POSTGRES_USER: ${POSTGRES_USER:-keycloak}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-keycloak-dev-only}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    restart: unless-stopped
+
+  generator:
+    build:
+      context: ./generator
+    volumes:
+      - ./init.yaml:/config/init.yaml:ro
+      - ./generated:/out
+    restart: "no"
+
+  keycloak:
+    build:
+      context: ./keycloak
+    image: keycloak-dev-stack-keycloak:26.8.4
+    depends_on:
+      postgres:
+        condition: service_healthy
+      generator:
+        condition: service_completed_successfully
+    command:
+      - start-dev
+      - --import-realm
+      - --health-enabled=true
+      - --http-enabled=true
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-keycloak}
+      KC_DB_USERNAME: ${POSTGRES_USER:-keycloak}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:-keycloak-dev-only}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:-admin-dev-only}
+      KC_HOSTNAME: ${PUBLIC_URL:-http://localhost:8080}
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "false"
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+    volumes:
+      - ./generated/import:/opt/keycloak/data/import:ro
+    healthcheck:
+      test: ["CMD-SHELL", "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep -q 'HTTP/1.0 200'; } 0<>/dev/tcp/127.0.0.1/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s
+    restart: unless-stopped
+
+  docs:
+    image: nginx:1.30.9-alpine
+    depends_on:
+      generator:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_started
+    ports:
+      - "${DOCS_PORT:-8000}:80"
+    volumes:
+      - ./generated/docs:/usr/share/nginx/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
